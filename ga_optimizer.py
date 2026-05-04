@@ -144,6 +144,68 @@ def compute_yield_score(chromosome, weather_window, rainfall_target, rainfall_co
     return max(0.0, rainfall_score - penalty)
 
 
+def compute_yield_proxy(
+    chromosome,
+    weather_window,
+    rainfall_target,
+    temp_target=None,
+    humidity_target=None,
+    rainfall_col="Rainfall_mm_weather",
+    baseline_yield=2200.0,
+):
+    """Estimate a yield proxy in kg/ha for a chromosome.
+
+    The proxy combines rainfall fit, temperature fit, humidity fit, and climate stress
+    into a bounded multiplicative factor so the result is interpretable outside the
+    normalized fitness scale.
+    """
+
+    if rainfall_col not in weather_window.columns:
+        rainfall_col = "Rainfall_mm_coffee" if "Rainfall_mm_coffee" in weather_window.columns else rainfall_col
+
+    weekly_effective_rainfall = float(
+        weather_window[rainfall_col].iloc[:len(chromosome)].sum() + chromosome.sum()
+    ) if rainfall_col in weather_window.columns else float(chromosome.sum())
+
+    if hasattr(rainfall_target, "__len__") and len(rainfall_target) == 3:
+        rain_min, rain_opt, rain_max = map(float, rainfall_target)
+        rainfall_scale = max((rain_max - rain_min) / 4.0, 1.0)
+        rainfall_factor = float(np.exp(-((weekly_effective_rainfall - rain_opt) / rainfall_scale) ** 2))
+    else:
+        rain_opt = float(rainfall_target)
+        rainfall_scale = max(rain_opt * 0.25, 1.0)
+        rainfall_factor = float(np.exp(-((weekly_effective_rainfall - rain_opt) / rainfall_scale) ** 2))
+
+    if "Temp_Avg_C_coffee" in weather_window.columns:
+        temp_mean = float(weather_window["Temp_Avg_C_coffee"].mean())
+    elif "Temp_Avg_C" in weather_window.columns:
+        temp_mean = float(weather_window["Temp_Avg_C"].mean())
+    else:
+        temp_mean = float(temp_target) if temp_target is not None else 25.0
+
+    if "Humidity_Pct_coffee" in weather_window.columns:
+        humidity_mean = float(weather_window["Humidity_Pct_coffee"].mean())
+    elif "Humidity_Pct" in weather_window.columns:
+        humidity_mean = float(weather_window["Humidity_Pct"].mean())
+    else:
+        humidity_mean = float(humidity_target) if humidity_target is not None else 60.0
+
+    temp_center = float(temp_target) if temp_target is not None else temp_mean
+    humidity_center = float(humidity_target) if humidity_target is not None else humidity_mean
+    temp_scale = max(abs(temp_center) * 0.12, 2.5)
+    humidity_scale = max(abs(humidity_center) * 0.15, 5.0)
+    temp_factor = float(np.exp(-((temp_mean - temp_center) / temp_scale) ** 2))
+    humidity_factor = float(np.exp(-((humidity_mean - humidity_center) / humidity_scale) ** 2))
+
+    temp_dev = float(weather_window["Temp_Deviation_C"].abs().mean()) if "Temp_Deviation_C" in weather_window.columns else 0.0
+    stress_raw = float(weather_window["Climate_Stress_Index"].mean()) if "Climate_Stress_Index" in weather_window.columns else 0.0
+    stress_norm = min(max(stress_raw / 100.0, 0.0), 1.0)
+    stress_factor = max(0.5, 1.0 - (stress_norm * 0.4) - (temp_dev * 0.03))
+
+    yield_factor = max(0.0, min(1.0, rainfall_factor * temp_factor * humidity_factor * stress_factor))
+    return float(baseline_yield * yield_factor)
+
+
 def compute_water_efficiency(chromosome):
     """Compute an efficiency reward for using less water.
 
@@ -158,22 +220,29 @@ def compute_water_efficiency(chromosome):
     return (1.0 / (total_water + 1.0)) * 100.0
 
 
+def compute_water_cost(chromosome, cost_per_mm=COST_PER_MM):
+    """Compute pumping costs breakdown for a chromosome.
+
+    Returns a tuple: (base_cost, daily_heavy_penalty, total_cost)
+    - base_cost: proportional to total volume pumped
+    - daily_heavy_penalty: additional penalty for heavy daily pumping (e.g., peak electricity)
+    - total_cost: sum of base_cost and daily_heavy_penalty
+    """
+    total_water = float(np.sum(chromosome))
+    base_cost = total_water * cost_per_mm
+    daily_heavy_penalty = float(np.sum(np.square(chromosome))) * (cost_per_mm * 0.02)
+    total_cost = base_cost + daily_heavy_penalty
+    return base_cost, daily_heavy_penalty, total_cost
+
+
 def compute_cost_penalty(chromosome, cost_per_mm=COST_PER_MM):
     """Compute the pumping cost penalty for a chromosome.
 
-    Args:
-        chromosome: Irrigation schedule as a NumPy array.
-        cost_per_mm: Cost per mm of pumped water.
-
-    Returns:
-        Cost penalty as a positive float.
+    This function now delegates to `compute_water_cost` and returns the total cost value
+    (keeps compatibility with earlier evaluate_chromosome callers expecting a scalar cost).
     """
-    total_water = float(np.sum(chromosome))
-    # Base volume cost
-    base_cost = total_water * cost_per_mm
-    # Add pump-usage penalty for heavy daily pumping to simulate electricity/peak costs
-    daily_heavy_penalty = float(np.sum(np.square(chromosome))) * (cost_per_mm * 0.02)
-    return base_cost + daily_heavy_penalty
+    _, _, total_cost = compute_water_cost(chromosome, cost_per_mm=cost_per_mm)
+    return total_cost
 
 
 def evaluate_chromosome(chromosome, weather_window, rainfall_target, rainfall_col="Rainfall_mm_weather"):
@@ -252,7 +321,14 @@ def run_ga(weather_window, rainfall_target, seed=None, pop_size=POP_SIZE, genera
     return best_chromosome, best_fitness_per_generation, final_population, final_scores
 
 
-def compute_schedule_metrics(chromosome, weather_window, rainfall_target, rainfall_col="Rainfall_mm_weather"):
+def compute_schedule_metrics(
+    chromosome,
+    weather_window,
+    rainfall_target,
+    rainfall_col="Rainfall_mm_weather",
+    temp_target=None,
+    humidity_target=None,
+):
     """Compute summary metrics for a chromosome.
 
     Args:
@@ -263,13 +339,25 @@ def compute_schedule_metrics(chromosome, weather_window, rainfall_target, rainfa
     Returns:
         A dictionary containing yield, efficiency, cost, fitness, and irrigation totals.
     """
-    yield_score, water_efficiency, cost_penalty, fitness = evaluate_chromosome(
-        chromosome, weather_window, rainfall_target, rainfall_col
+    yield_score, water_efficiency, cost_penalty, fitness = evaluate_chromosome(chromosome, weather_window, rainfall_target, rainfall_col)
+    yield_proxy = compute_yield_proxy(
+        chromosome,
+        weather_window,
+        rainfall_target,
+        temp_target=temp_target,
+        humidity_target=humidity_target,
+        rainfall_col=rainfall_col,
     )
+    base_cost, daily_heavy_penalty, total_cost = compute_water_cost(chromosome)
+
     return {
         "Yield Score": yield_score,
+        "Yield Proxy (kg/ha)": yield_proxy,
         "Water Efficiency Score": water_efficiency,
         "Cost Penalty": cost_penalty,
+        "Water Cost": base_cost,
+        "Pump Penalty": daily_heavy_penalty,
+        "Total Cost": total_cost,
         "Fitness Score": fitness,
         "Total Irrigation": float(np.sum(chromosome)),
     }
