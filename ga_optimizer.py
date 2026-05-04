@@ -16,7 +16,9 @@ TOURNAMENT_SIZE = 5
 W1 = 0.5
 W2 = 0.3
 W3 = 0.2
-COST_PER_MM = 0.05
+COST_PER_MM = 0.05  # Internal cost unit per mm of water (base pump cost)
+unit_water_cost_php_per_mm = 2  # 2.2 PHP per mm of water (pump cost assumption)
+PHP_PER_UNIT = unit_water_cost_php_per_mm / COST_PER_MM  # Convert internal units to PHP
 
 
 def _build_deap_toolbox(weather_window, rainfall_target, rainfall_col="Rainfall_mm_weather"):
@@ -235,6 +237,15 @@ def compute_water_cost(chromosome, cost_per_mm=COST_PER_MM):
     return base_cost, daily_heavy_penalty, total_cost
 
 
+def convert_cost_to_php(amount, php_per_unit=PHP_PER_UNIT):
+    """Convert a cost expressed in project units to Philippine Peso (PHP).
+
+    By default this is an identity mapping; pass `php_per_unit` to set the
+    conversion multiplier (PHP per cost-unit).
+    """
+    return float(amount * php_per_unit)
+
+
 def compute_cost_penalty(chromosome, cost_per_mm=COST_PER_MM):
     """Compute the pumping cost penalty for a chromosome.
 
@@ -349,6 +360,7 @@ def compute_schedule_metrics(
         rainfall_col=rainfall_col,
     )
     base_cost, daily_heavy_penalty, total_cost = compute_water_cost(chromosome)
+    total_cost_php = convert_cost_to_php(total_cost)
 
     return {
         "Yield Score": yield_score,
@@ -358,6 +370,7 @@ def compute_schedule_metrics(
         "Water Cost": base_cost,
         "Pump Penalty": daily_heavy_penalty,
         "Total Cost": total_cost,
+        "Total Cost (PHP)": total_cost_php,
         "Fitness Score": fitness,
         "Total Irrigation": float(np.sum(chromosome)),
     }
