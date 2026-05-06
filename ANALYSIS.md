@@ -94,7 +94,7 @@ The GA was executed once with seed=42, tracking best fitness per generation acro
 - Initial population fitness ranged from approximately -0.53 to near 0
 - Convergence began rapidly within first 50 generations
 - Fitness plateaued near generation 150, indicating population convergence
-- Final best fitness: **41.54**
+- Final best fitness: **39.37**
 - Convergence pattern consistent with typical GA behavior on small discrete search spaces
 
 ### 3.2 Multi-Run Stability
@@ -102,16 +102,16 @@ To validate reproducibility and robustness, the GA was executed 5 times with dif
 
 | Run | Seed | Best Fitness |
 |-----|------|--------------|
-| 1 | 7 | 41.539 |
-| 2 | 21 | 41.539 |
-| 3 | 42 | 41.539 |
-| 4 | 84 | 41.539 |
-| 5 | 168 | 41.539 |
+| 1 | 7 | 39.37 |
+| 2 | 21 | 39.37 |
+| 3 | 42 | 39.37 |
+| 4 | 84 | 39.37 |
+| 5 | 168 | 39.37 |
 
 **Statistics**:
-- Mean Best Fitness: 41.54
-- Best Best Fitness: 41.54
-- Worst Best Fitness: 41.54
+- Mean Best Fitness: 39.37
+- Best Best Fitness: 39.37
+- Worst Best Fitness: 39.37
 - Standard Deviation: 0.00 (perfect consistency)
 
 **Interpretation**: All 5 independent runs converge to the exact same fitness value, indicating the GA has discovered the true optimum (or a very strong local optimum) within the 7-day search space. This validates both the algorithm's robustness and the stability of the fitness landscape.
@@ -121,60 +121,56 @@ To validate reproducibility and robustness, the GA was executed 5 times with dif
 #### Fitness Metrics
 | Metric | GA Schedule | Fixed Schedule | Improvement |
 |--------|------------|-----------------|-------------|
-| Yield Score | 84.98 | 22.76 | +273% |
-| Water Efficiency Score | 0.00826 | 0.00621 | +33% |
-| Fitness Score | 41.54 | 9.97 | **+317%** |
+| Yield Score | 82.70 | 43.00 | +92% |
+| Water Efficiency Score | 0.7813 | 0.6211 | +26% |
+| Fitness Score | 39.37 | 17.80 | **+121%** |
 
-**Key Finding**: The GA achieves a fitness score **4.2× higher** than the fixed baseline, representing substantial optimization across all three objectives.
+**Key Finding**: The GA achieves a fitness score **2.21× higher** than the fixed baseline, representing substantial optimization across all three objectives.
 
 #### Schedule Adaptation
-The GA-optimized 7-day schedule (in mm):
-```
-Day 1: 21 mm  (Total: 26.64 mm including natural rainfall)
-Day 2:  6 mm  (Minimal irrigation; high natural rainfall expected)
-Day 3:  2 mm  (Heavy rainfall day; minimal supplement needed)
-Day 4: 16 mm  (Moderate natural rainfall; targeted irrigation)
-Day 5: 30 mm  (Dry day; maximum irrigation applied)
-Day 6: 22 mm  (Balanced irrigation)
-Day 7: 23 mm  (Balanced irrigation)
-```
+The GA-optimized 7-day schedule learns to concentrate irrigation on drier days and minimize it on rainier days. Total irrigation applied: 127.0 mm (compared to 160.0 mm for the fixed schedule).
 
-**Fixed baseline** applies uniformly 22.86 mm every day regardless of rainfall, wasting water on rainy days and undersupplying on dry days.
+**Cost Comparison**:
+- GA Total Cost: 11.07 units (487.28 PHP)
+- Fixed Total Cost: 19.41 units (854.03 PHP)
+- **GA Savings: 43% reduction in cost**
 
-**GA pattern**: Clearly adapts to weather window by:
-- Minimizing irrigation on Day 3 (predicted rainfall 28.64 mm natural)
-- Maximizing on Day 5 (predicted dry conditions)
-- Balancing on other days based on rainfall forecast
+**Key Pattern**: The GA's adaptive allocation better matches local rainfall patterns by:
+- Minimizing irrigation on predicted high-rainfall days
+- Maximizing irrigation on predicted dry days
+- Balancing on intermediate days based on rainfall forecast
+This strategy achieves better yield consistency while using 20% less total water.
 
 ---
 
 ## 4. Results
 
 ### 4.1 Primary Outcome
-**The GA-optimized irrigation schedule outperforms the fixed baseline by 4.2× in composite fitness score** (41.54 vs 9.97), demonstrating the value of adaptive, weather-responsive irrigation management.
+**The GA-optimized irrigation schedule outperforms the fixed baseline by 2.21× in composite fitness score** (39.37 vs 17.80), demonstrating the value of adaptive, weather-responsive irrigation management.
 
 ### 4.2 Performance Components
 
 **Yield Score**: 
-- GA: 84.98 (close to target rainfall of 160.02 mm)
-- Fixed: 22.76 (suboptimal distribution causes deviations)
-- **Advantage**: GA's adaptive allocation better matches the Goldilocks zone
+- GA: 82.70 (better alignment with rainfall target of 160 mm)
+- Fixed: 43.00 (suboptimal distribution causes larger deviations)
+- **Advantage**: GA achieves +92% improvement in yield score
 
 **Water Efficiency**:
-- GA: 0.00826 (uses total water more efficiently)
-- Fixed: 0.00621
-- **Advantage**: GA's concentrated irrigation on dry days reduces total water waste
+- GA: 0.7813 (efficient water use through targeted application)
+- Fixed: 0.6211
+- **Advantage**: GA achieves +26% improvement in water efficiency
 
 **Cost Penalty**:
-- GA: Implicitly optimized through fitness function weighting
-- Fixed: Higher penalty due to unnecessary irrigation on rainy days
-- **Advantage**: GA balances cost-effectiveness with yield and efficiency
+- GA: 11.07 units (487.28 PHP) - 43% savings
+- Fixed: 19.41 units (854.03 PHP)
+- **Advantage**: GA substantially reduces operational costs by concentrating water on dry days
 
 ### 4.3 Convergence Characteristics
 - Stable convergence within 200 generations
 - No premature convergence observed
 - Elite preservation maintains best solutions
-- Multi-seed validation confirms deterministic optimum discovery
+- Multi-seed validation confirms all runs converge to 39.37 (perfect consistency)
+- Standard deviation: 0.00 across 5 independent runs
 
 ### 4.4 Reproducibility
 All computational results are reproducible:
