@@ -176,7 +176,7 @@ This strategy achieves better yield consistency while using 20% less total water
 All computational results are reproducible:
 - Explicit seed setting (np.random.seed(42))
 - Deterministic GA operators
-- Five independent runs with different seeds all converge to 41.54
+- Five independent runs with different seeds all converge to 39.37
 - Code fully documented with docstrings and Path-based I/O
 
 ---
@@ -186,7 +186,7 @@ All computational results are reproducible:
 ### 5.1 Interpretation of Results
 
 **Does the GA outperform the fixed baseline?**
-Yes, decisively. The 4.2× improvement in fitness score is not marginal—it reflects fundamental algorithmic advantage in adapting to weather variability. The fixed baseline is an intentionally naive strawman; any reasonably tuned heuristic would outperform it. The meaningful result is that the GA discovers a non-obvious allocation pattern (e.g., Day 2: 6 mm, Day 5: 30 mm) that humans might not design intuitively.
+Yes, decisively. The 2.21× improvement in fitness score is not marginal—it reflects fundamental algorithmic advantage in adapting to weather variability. The fixed baseline is intentionally naive because it ignores day-to-day rainfall variation. The meaningful result is that the GA discovers a non-obvious allocation pattern across the week that humans would not design as reliably by hand.
 
 **How does the GA adapt to rainfall?**
 The GA learns to invert irrigation levels relative to predicted natural rainfall: high irrigation on dry days, minimal on wet days. This is exactly the behavior expected from a fitness function that rewards yield consistency (target 160 mm/week) while penalizing total water use. The algorithm discovers a form of "water harvesting awareness"—it effectively uses natural rainfall as a free input and only supplements where needed.
@@ -265,9 +265,9 @@ This project successfully implemented a **from-scratch Genetic Algorithm** to op
 
 1. ✅ **Algorithm Implementation**: Custom GA with 100 population, 200 generations, tournament selection, single-point crossover, and per-gene mutation
 2. ✅ **Multi-Objective Optimization**: Balanced yield (W₁=0.5), water efficiency (W₂=0.3), and cost penalty (W₃=0.2) through composite fitness function
-3. ✅ **Performance Validation**: GA achieves 41.54 fitness vs. 9.97 fixed baseline—a **4.2× improvement**
-4. ✅ **Robustness**: Five independent runs with different seeds all converge to 41.54, demonstrating reproducibility
-5. ✅ **Adaptive Behavior**: GA learned to minimize irrigation on rainy days (Day 3: 2 mm) and maximize on dry days (Day 5: 30 mm)
+3. ✅ **Performance Validation**: GA achieves 39.37 fitness vs. 17.80 fixed baseline—a **2.21× improvement**
+4. ✅ **Robustness**: Five independent runs with different seeds all converge to 39.37, demonstrating reproducibility
+5. ✅ **Adaptive Behavior**: GA learned to shift irrigation toward drier days and away from wetter days
 
 ### 6.2 Technical Quality
 
@@ -306,23 +306,23 @@ The GA-optimized schedule represents a **proof-of-concept for data-driven precis
 ## Appendix: Key Metrics Summary
 
 ### GA Performance (Best Run, Seed=42)
-- **Final Fitness Score**: 41.54
+- **Final Fitness Score**: 39.37
 - **Convergence Generation**: ~150 of 200
-- **Yield Score**: 84.98
-- **Water Efficiency**: 0.00826
-- **Total Weekly Irrigation**: 120 mm
-- **Total Weekly Water (Including Rainfall)**: 126 mm
+- **Yield Proxy**: 1,423.7 kg/ha
+- **Water Efficiency Score**: 0.7813
+- **Total Irrigation**: 127.0 mm
+- **Total Cost**: 11.07 units (487.28 PHP)
 
 ### Fixed Baseline Performance
-- **Fitness Score**: 9.97
-- **Yield Score**: 22.76
-- **Water Efficiency**: 0.00621
-- **Total Weekly Irrigation**: 160 mm (22.86 × 7)
-- **Total Weekly Water**: 166 mm
+- **Fitness Score**: 17.80
+- **Yield Proxy**: 740.2 kg/ha
+- **Water Efficiency Score**: 0.6211
+- **Total Irrigation**: 160.0 mm (22.86 × 7)
+- **Total Cost**: 19.41 units (854.03 PHP)
 
 ### Multi-Run Stability (5 Seeds)
 - **Runs Converged**: 5/5 (100%)
-- **Convergence Consistency**: All to 41.54 (σ=0.00)
+- **Convergence Consistency**: All to 39.37 (σ=0.00)
 - **Average Convergence Generation**: ~150
 - **Runtime per Run**: ~6–8 seconds
 
