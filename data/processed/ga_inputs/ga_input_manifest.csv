@@ -1,0 +1,4 @@
+file,purpose,target_crop
+coffee_weather_for_ga.csv,Main GA weather+soil+AQUASTAT input,coffee
+coffee_soil_targets_for_ga.csv,NPK soil targets for yield proxy,coffee
+aquastat_constraints_for_ga.csv,AQUASTAT scarcity and weekly pump-capacity defaults,coffee
